@@ -772,6 +772,7 @@ func (c *Client) exchange(ctx context.Context, request call, into any) error {
 
 	route = request.method + " " + target.Host[:min(len(target.Host), longest)] + request.path
 
+	// #nosec G125 -- this package's own route, then at most a home's id, checked to be letters and digits
 	target = target.JoinPath(request.path)
 	target.RawQuery = request.query.Encode()
 
