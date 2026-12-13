@@ -343,10 +343,20 @@ func (s *Session) Next(ctx context.Context) (Message, error) {
 // Close ends the session, telling the broker so, and closes the
 // connection. It returns when nothing of the session runs any more.
 func (s *Session) Close() error {
-	// Written only while the session lasts.
-	_ = s.write([]byte{typeDisconnect << 4, 0})
+	// The reason is kept before the broker is told: it answers by closing
+	// the connection, which ends the reading, and the reading would say
+	// the session lost.
+	if s.conclude(ErrClosed) {
+		s.writing.Lock()
 
-	s.fail(ErrClosed)
+		_ = s.conn.SetWriteDeadline(time.Now().Add(written))
+		_, _ = s.conn.Write([]byte{typeDisconnect << 4, 0})
+
+		s.writing.Unlock()
+
+		_ = s.conn.Close()
+	}
+
 	s.running.Wait()
 
 	return nil
@@ -365,19 +375,25 @@ func (s *Session) Err() error {
 
 // fail ends the session, for the first reason given.
 func (s *Session) fail(err error) {
+	if s.conclude(err) {
+		_ = s.conn.Close()
+	}
+}
+
+// conclude keeps the reason the session ends, and says whether it is the
+// one kept: the first is. The connection is the caller's to close.
+func (s *Session) conclude(err error) bool {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	if s.err != nil {
-		s.mu.Unlock()
-
-		return
+		return false
 	}
 
 	s.err = err
 	close(s.done)
-	s.mu.Unlock()
 
-	_ = s.conn.Close()
+	return true
 }
 
 // write sends one packet, whole, one at a time.
