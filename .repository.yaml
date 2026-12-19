@@ -1,0 +1,9 @@
+description: "A Go library and command for Roborock robot vacuums through Roborock's cloud: the account login, the account's devices, and a Q7-family robot read and driven"
+topics:
+  - cli
+  - go
+  - golang
+  - home-automation
+  - roborock
+  - robot-vacuum
+  - smart-home
