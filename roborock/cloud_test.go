@@ -2,9 +2,13 @@ package roborock_test
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -28,7 +32,7 @@ func served(t *testing.T) (*roborocktest.Cloud, *roborock.Session, *roborock.Rob
 
 	t.Cleanup(cloud.Close)
 
-	session, err := roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{TLS: cloud.TLS()})
+	session, err := roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{Dialer: cloud.Dialer()})
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
@@ -437,7 +441,7 @@ func TestNotOpened(t *testing.T) {
 			credentials := cloud.Cloud()
 			attempt.change(&credentials)
 
-			opened, err := roborock.Connect(t.Context(), credentials, roborock.Options{TLS: cloud.TLS()})
+			opened, err := roborock.Connect(t.Context(), credentials, roborock.Options{Dialer: cloud.Dialer()})
 			if opened != nil {
 				_ = opened.Close()
 			}
@@ -511,7 +515,7 @@ func TestRefusedByTheBroker(t *testing.T) {
 
 		cloud.Set(func(c *roborocktest.Cloud) { c.Reason = reason })
 
-		_, err = roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{TLS: cloud.TLS()})
+		_, err = roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{Dialer: cloud.Dialer()})
 
 		if !errors.Is(err, want) || !strings.Contains(err.Error(), strconv.Itoa(int(reason))) {
 			t.Errorf("Connect refused for %d = %v, want %v with the reason", reason, err, want)
@@ -596,7 +600,7 @@ func TestEnded(t *testing.T) {
 
 		cloud, _, _ := served(t)
 
-		other, err := roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{TLS: cloud.TLS()})
+		other, err := roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{Dialer: cloud.Dialer()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -622,7 +626,7 @@ func TestEnded(t *testing.T) {
 		wrong := cloud.Identity()
 		wrong.Key = "another-key-0123"
 
-		third, err := roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{TLS: cloud.TLS()})
+		third, err := roborock.Connect(t.Context(), cloud.Cloud(), roborock.Options{Dialer: cloud.Dialer()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -658,5 +662,71 @@ func TestSecrets(t *testing.T) {
 		if strings.Contains(shown+string(raw), secret) {
 			t.Errorf("%q is shown", secret)
 		}
+	}
+}
+
+// TestDefaultDialer: a session given no dialer offers TLS 1.2 and up, as
+// Roborock's brokers need. Against a broker of TLS 1.2 alone the handshake
+// gets as far as the broker's certificate, which the system does not
+// trust; against one of TLS 1.1 at most it does not get there.
+func TestDefaultDialer(t *testing.T) {
+	t.Parallel()
+
+	// A certificate for the loopback address, which nobody trusts.
+	issued := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(issued.Close)
+
+	for name, broker := range map[string]struct {
+		oldest, newest uint16
+		reached        bool
+	}{
+		"TLS 1.2 alone":   {tls.VersionTLS12, tls.VersionTLS12, true},
+		"TLS 1.1 at most": {tls.VersionTLS10, tls.VersionTLS11, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var config net.ListenConfig
+
+			plain, err := config.Listen(t.Context(), "tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatalf("Listen: %v", err)
+			}
+
+			listener := tls.NewListener(plain, &tls.Config{
+				Certificates: issued.TLS.Certificates,
+				MinVersion:   broker.oldest,
+				MaxVersion:   broker.newest,
+			})
+
+			t.Cleanup(func() { _ = listener.Close() })
+
+			// It does the handshake and hangs up: the handshake is what
+			// is seen.
+			go func() {
+				for {
+					conn, gone := listener.Accept()
+					if gone != nil {
+						return
+					}
+
+					if secured, ok := conn.(*tls.Conn); ok {
+						_ = secured.HandshakeContext(t.Context())
+					}
+
+					_ = conn.Close()
+				}
+			}()
+
+			_, err = roborock.Connect(t.Context(), roborock.Cloud{
+				Broker: "ssl://" + listener.Addr().String(),
+				User:   roborocktest.User, Secret: roborocktest.Secret, Key: roborocktest.Key,
+			}, roborock.Options{})
+
+			_, reached := errors.AsType[*tls.CertificateVerificationError](err)
+			if !errors.Is(err, roborock.ErrLost) || reached != broker.reached {
+				t.Errorf("Connect = %v; the broker's certificate reached: %t, want %t", err, reached, broker.reached)
+			}
+		})
 	}
 }

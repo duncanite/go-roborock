@@ -75,7 +75,7 @@ golangci:
             # What the command is built on: the house application toolkit,
             # its atomic file write and the CLI framework. The library is
             # the standard library, and xhttp for the transport of the
-            # account's client.
+            # account's client and the connection to the broker.
             allow:
               - github.com/mycophonic/primordium
               - go.farcloser.world/filesystem

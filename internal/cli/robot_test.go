@@ -70,7 +70,7 @@ func spoke(t *testing.T, cloud *roborocktest.Cloud, args ...string) ran {
 	var out, err bytes.Buffer
 
 	status := cli.Run(t.Context(), cli.Environment{
-		Args: args, Out: &out, Err: &err, Cloud: roborock.Options{TLS: cloud.TLS()},
+		Args: args, Out: &out, Err: &err, Cloud: roborock.Options{Dialer: cloud.Dialer()},
 	})
 
 	return ran{status: status, out: out.String(), err: err.String()}
