@@ -120,8 +120,8 @@ to follow for the models that have it.
 - `internal/mqtt`: the little of MQTT 5 the broker is spoken to in.
 - `roborock/account`: the login. `Ask` finds the account's region and has a code mailed;
   `Answer` logs in with it and gives a `Session`, whose `Cloud` is the account's;
-  `Devices` gives the home's devices, each with its `Identity`. The standard library
-  alone.
+  `Devices` gives the home's devices, each with its `Identity`. The standard library,
+  and [xhttp](https://github.com/corecloser/go-xhttp) for its transport.
 - `roborock/account/accounttest`: the login servers and the cloud's API in one, for tests.
 - `cmd/roborock`: `account` logs in, with the code typed where it is asked for, and keeps
   the cloud's credentials and each device's key in the session file; `devices` prints the
@@ -140,10 +140,9 @@ to follow for the models that have it.
   request, with the account's address or a signature, would go to: one that is not an
   HTTPS address with no user in it is refused, and nothing is sent.
 - **A transport of its own, which speaks TLS 1.2.** Roborock's login servers complete a
-  handshake at TLS 1.2 with a NIST curve, and at nothing later. A program that narrows the
-  process's default transport to TLS 1.3, as the toolkit this command is built on does,
-  reaches none of them through it. The client given no HTTP client makes its own, at TLS
-  1.2 and above, and does not use the process's default.
+  handshake at TLS 1.2, and at nothing later, under a certificate with an RSA key of 2048
+  bits. The client given no HTTP client makes its transport with xhttp, at the weakest
+  level it has for each, `Legacy` and `AnyKeys`, and does not use the process's default.
 - **A region that does not answer does not hide the account in another.** The next is
   asked. When none then knows the account, the error is that of the first that did not
   answer, with how many did not: the account may be its. A region that answers with a
@@ -216,6 +215,8 @@ the cloud only.
 - The login servers of the United States and of Europe completed a handshake at TLS 1.2
   with P-256, and closed the connection on one offered at TLS 1.3 alone, or with X25519
   and its post-quantum hybrid as the only key exchanges.
+- Through xhttp, each of the four login servers completed a handshake at `Legacy` with
+  `AnyKeys`, and at no stricter level of either.
 - `account` was run on 2026-11-23 against a real account in the United States: the code
   was mailed and taken, the login made, and the home, asked for under the signature,
   listed one device. It is the Q7 M5+, shared with the account by another: the model

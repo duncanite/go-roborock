@@ -18,7 +18,6 @@ import (
 	"crypto/md5" // #nosec G501 -- the digest Roborock's API is signed with, no choice of this package
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -33,6 +32,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"go.farcloser.world/xhttp"
 
 	"github.com/duncanite/go-roborock/roborock"
 )
@@ -155,16 +156,10 @@ func New(opts Options) *Client {
 	}
 
 	if client.http == nil {
-		const handshake = 10 * time.Second
-
 		client.http = &http.Client{
-			// Not the process's default transport: a program that has
-			// narrowed that one to TLS 1.3 would reach no login server.
-			Transport: &http.Transport{
-				Proxy:               http.ProxyFromEnvironment,
-				TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
-				TLSHandshakeTimeout: handshake,
-			},
+			// The weakest level, and by name: no login server completes a
+			// handshake at a stricter one.
+			Transport:     xhttp.NewTransport(xhttp.Config{TLS: xhttp.Legacy, Certificates: xhttp.AnyKeys}),
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
