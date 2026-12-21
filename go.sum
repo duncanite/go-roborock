@@ -30,8 +30,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 go.farcloser.world/blake3/v2 v2.0.0-rc.5.0.20261218050432-7e590c781d39 h1:1dCV92XwepFsoo8T5e3/E1QAQS/fSTtuccQ4Iyv1UaM=
 go.farcloser.world/blake3/v2 v2.0.0-rc.5.0.20261218050432-7e590c781d39/go.mod h1:2vtrGI/Dns7OKvS817kn7ZEwUbHVpnTE0zDNGRyZtKU=
-go.farcloser.world/filesystem v0.0.0-20261220230953-7265736af836 h1:AE1f0FHAGAOgmqDYK7R0gj5CWdz8grMKRyl7ZV0+wHU=
-go.farcloser.world/filesystem v0.0.0-20261220230953-7265736af836/go.mod h1:Vp0aB3SmkdVXyOQlYTw4wL7lPsYlUdpjm3peXaYUPD8=
+go.farcloser.world/filesystem v0.0.0-20261221025635-c320308c7e17 h1:iF+8VM4c8OZjWr1fE9Yi1aNb3GgmaLbboYHS3gi+U3Q=
+go.farcloser.world/filesystem v0.0.0-20261221025635-c320308c7e17/go.mod h1:Vp0aB3SmkdVXyOQlYTw4wL7lPsYlUdpjm3peXaYUPD8=
 go.farcloser.world/integrity v0.0.0-20261218052437-77548118c36f h1:0uock3D2DeiA7MjuDyWHPik0cIXs7hdU1SazHG2+pFI=
 go.farcloser.world/integrity v0.0.0-20261218052437-77548118c36f/go.mod h1:D/k8i0mho6Ymdl71B7diLfzHU/bmlbSYlD/h/mlmxd0=
 go.farcloser.world/xhttp v0.0.0-20261220224327-a73a20089c1a h1:J02PMML4ZioC9rpQOQnGFspmudkjFXBnt/qiQ/JFL+0=
