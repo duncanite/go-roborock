@@ -168,7 +168,10 @@ to follow for the models that have it.
   seven hundred and fifty lines on the standard library do what is needed, and are held to the bytes
   the reference implementation's client writes.
 - **Under TLS, or not at all.** The broker's address comes from the login. One that is not
-  `ssl`, `tls` or `mqtts` is refused: the credentials would go in clear.
+  `ssl`, `tls` or `mqtts` is refused: the credentials would go in clear. The connection
+  is made by xhttp's dialer, under the system's roots and the broker's name, at `Legacy`
+  and `AnyKeys` as the login's transport is; a session takes another dialer of xhttp's,
+  and none that is not under TLS.
 - **One connection for the account**, which every robot is spoken to through, as the
   reference implementation does to spare the broker.
 - **Nothing reconnects.** A session lost is over, and says so; whoever holds it opens
@@ -217,6 +220,12 @@ the cloud only.
   and its post-quantum hybrid as the only key exchanges.
 - Through xhttp, each of the four login servers completed a handshake at `Legacy` with
   `AnyKeys`, and at no stricter level of either.
+- On 2026-12-20, on port 8883, the brokers `mqtt-us`, `mqtt-us-2`, `mqtt-eu`, `mqtt-eu-2`
+  and `mqtt-ru` under `roborock.com` completed a handshake at TLS 1.2 and refused one
+  offered at TLS 1.3 alone; `mqtt-cn` completed one at TLS 1.3 with P-521. Each presented
+  a certificate with an RSA key of 2048 bits, under an authority and a root with keys of
+  the same: `Legacy` for the five, and `AnyKeys` for all six, are the strictest that
+  reach them. Nothing was sent after the handshake.
 - `account` was run on 2026-11-23 against a real account in the United States: the code
   was mailed and taken, the login made, and the home, asked for under the signature,
   listed one device. It is the Q7 M5+, shared with the account by another: the model

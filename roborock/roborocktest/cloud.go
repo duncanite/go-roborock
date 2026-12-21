@@ -23,6 +23,8 @@ import (
 	"sync"
 	"time"
 
+	"go.farcloser.world/xhttp"
+
 	"github.com/duncanite/go-roborock/internal/wire"
 	"github.com/duncanite/go-roborock/roborock"
 )
@@ -152,9 +154,9 @@ func (*Cloud) Identity() roborock.Identity {
 	return roborock.Identity{ID: RobotID, Protocol: "B01", Model: Model, Key: RobotKey}
 }
 
-// TLS is what trusts this cloud's broker.
-func (c *Cloud) TLS() *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: c.trust}
+// Dialer reaches this cloud's broker, and trusts no other.
+func (c *Cloud) Dialer() *xhttp.Dialer {
+	return xhttp.NewDialer(xhttp.Config{Roots: c.trust, Certificates: xhttp.AnyKeys})
 }
 
 // Set changes what the cloud does, while it serves.

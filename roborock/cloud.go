@@ -3,7 +3,6 @@ package roborock
 import (
 	"context"
 	"crypto/md5" // #nosec G501 -- how the broker's credentials are derived, no choice of this package
-	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,6 +10,8 @@ import (
 	"net/url"
 	"regexp"
 	"sync"
+
+	"go.farcloser.world/xhttp"
 
 	"github.com/duncanite/go-roborock/internal/mqtt"
 )
@@ -38,21 +39,11 @@ var (
 	ErrAnswer = errors.New("roborock: the answer is not in the expected shape")
 )
 
-// Dialer makes the connection to the cloud's broker; a *net.Dialer is
-// one.
-type Dialer interface {
-	// DialContext connects, as net.Dialer.DialContext does.
-	DialContext(ctx context.Context, network, address string) (net.Conn, error)
-}
-
 // Options shape a session.
 type Options struct {
-	// Dialer makes the connection; nil is a net.Dialer.
-	Dialer Dialer
-	// TLS is how the broker is trusted; nil is the system's roots, for
-	// the broker's own name. A session is under TLS always: one given
-	// with no server name gets the broker's.
-	TLS *tls.Config
+	// Dialer makes the connection to the broker, under TLS; nil is one
+	// under the system's roots, at the level Roborock's brokers take.
+	Dialer *xhttp.Dialer
 }
 
 // Session is an account's session with Roborock's cloud: one connection,
@@ -102,29 +93,14 @@ func Connect(ctx context.Context, cloud Cloud, opts Options) (*Session, error) {
 
 	dialer := opts.Dialer
 	if dialer == nil {
-		dialer = new(net.Dialer)
+		// The strictest Roborock's brokers take: TLS 1.2, and the keys a
+		// public authority issues.
+		dialer = xhttp.NewDialer(xhttp.Config{TLS: xhttp.Legacy, Certificates: xhttp.AnyKeys})
 	}
 
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address.Hostname(), port))
+	secured, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address.Hostname(), port))
 	if err != nil {
 		return nil, fmt.Errorf("%w: reaching the broker: %w", ErrLost, err)
-	}
-
-	trust := &tls.Config{MinVersion: tls.VersionTLS12}
-	if opts.TLS != nil {
-		trust = opts.TLS.Clone()
-	}
-
-	if trust.ServerName == "" {
-		trust.ServerName = address.Hostname()
-	}
-
-	secured := tls.Client(conn, trust)
-
-	if err = secured.HandshakeContext(ctx); err != nil {
-		_ = conn.Close()
-
-		return nil, fmt.Errorf("%w: securing the connection to the broker: %w", ErrLost, err)
 	}
 
 	user := digest(cloud.User + ":" + cloud.Key)[2:10]
