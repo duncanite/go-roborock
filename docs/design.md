@@ -252,8 +252,7 @@ the cloud only.
 - A region other than the United States, a home with devices of the account's own or
   with several devices, an account that has not accepted the user agreement, and every
   refusal but the one observed.
-- Held by no test: that the client's own transport speaks TLS 1.2, which only Roborock's
-  servers show; the bound on an answer's size; the command's timeout.
+- Held by no test: the bound on an answer's size; the command's timeout.
 - How long the cloud's credentials of a login stay good, and whether a new login ends an
   older one's.
 - Against the real robot: `start`, `pause`, `stop` and `dock`, every activity but

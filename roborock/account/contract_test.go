@@ -2,10 +2,12 @@ package account_test
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"regexp"
@@ -663,6 +665,40 @@ func TestEnds(t *testing.T) {
 				if request.Path == path || request.Path == accounttest.Login {
 					t.Errorf("%s was asked after the context ended", request.Path)
 				}
+			}
+		})
+	}
+}
+
+// TestDefaultTransport: the client's own transport reaches a login server
+// that speaks TLS 1.2 alone, as far as its certificate, and one that
+// speaks nothing so late not at all.
+func TestDefaultTransport(t *testing.T) {
+	t.Parallel()
+
+	for name, login := range map[string]struct {
+		oldest, newest uint16
+		reached        bool
+	}{
+		"TLS 1.2 alone":   {tls.VersionTLS12, tls.VersionTLS12, true},
+		"TLS 1.1 at most": {tls.VersionTLS10, tls.VersionTLS11, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Its certificate is for the loopback address, and nobody
+			// trusts it: the handshake is what is seen.
+			server := httptest.NewUnstartedServer(http.NotFoundHandler())
+			server.TLS = &tls.Config{MinVersion: login.oldest, MaxVersion: login.newest}
+			server.Config.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, slog.LevelError)
+			server.StartTLS()
+			t.Cleanup(server.Close)
+
+			_, err := account.New(account.Options{Gateways: []string{server.URL}}).Ask(t.Context(), accounttest.Email)
+
+			_, reached := errors.AsType[*tls.CertificateVerificationError](err)
+			if err == nil || reached != login.reached {
+				t.Errorf("Ask = %v; the server's certificate reached: %t, want %t", err, reached, login.reached)
 			}
 		})
 	}
